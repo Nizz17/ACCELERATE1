@@ -1,0 +1,1508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ACCelerate'26 — Check-In System</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root {
+  --bg: #08080e;
+  --surface: #10101a;
+  --surface2: #16162200;
+  --surface2s: #161622;
+  --border: rgba(138,99,255,0.13);
+  --border-hover: rgba(138,99,255,0.35);
+  --purple: #8a63ff;
+  --purple-bright: #b39dff;
+  --purple-dim: rgba(138,99,255,0.1);
+  --purple-glow: rgba(138,99,255,0.25);
+  --green: #00e5a0;
+  --green-dim: rgba(0,229,160,0.1);
+  --red: #ff4d6a;
+  --red-dim: rgba(255,77,106,0.1);
+  --amber: #ffb545;
+  --amber-dim: rgba(255,181,69,0.1);
+  --text: #ede9ff;
+  --text2: #b8b0d8;
+  --muted: #6b6585;
+  --font-head: 'Syne', sans-serif;
+  --font-body: 'DM Sans', sans-serif;
+  --radius: 16px;
+  --radius-sm: 10px;
+  --radius-xs: 7px;
+  --transition: 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  min-height: 100vh;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── AMBIENT BACKGROUND ── */
+.ambient {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+.ambient::before {
+  content: '';
+  position: absolute;
+  width: 700px; height: 700px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(138,99,255,0.07) 0%, transparent 70%);
+  top: -200px; left: -200px;
+  animation: ambientDrift1 18s ease-in-out infinite alternate;
+}
+.ambient::after {
+  content: '';
+  position: absolute;
+  width: 500px; height: 500px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(0,229,160,0.04) 0%, transparent 70%);
+  bottom: -100px; right: -100px;
+  animation: ambientDrift2 22s ease-in-out infinite alternate;
+}
+.ambient-mid {
+  position: absolute;
+  width: 400px; height: 400px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,181,69,0.03) 0%, transparent 70%);
+  top: 50%; left: 50%;
+  transform: translate(-50%,-50%);
+  animation: ambientDrift3 15s ease-in-out infinite alternate;
+}
+
+@keyframes ambientDrift1 { 0%{transform:translate(0,0)} 100%{transform:translate(80px,60px)} }
+@keyframes ambientDrift2 { 0%{transform:translate(0,0)} 100%{transform:translate(-60px,-80px)} }
+@keyframes ambientDrift3 { 0%{transform:translate(-50%,-50%) scale(1)} 100%{transform:translate(-50%,-50%) scale(1.3)} }
+
+/* grid texture */
+body::after {
+  content:'';
+  position:fixed; inset:0;
+  background-image:
+    linear-gradient(rgba(138,99,255,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(138,99,255,0.025) 1px, transparent 1px);
+  background-size: 60px 60px;
+  pointer-events:none;
+  z-index:0;
+}
+
+/* ── SCREENS ── */
+.screen { display:none; }
+.screen.active { display:block; }
+
+/* ════════ LOGIN ════════ */
+.login-page {
+  position:relative; z-index:1;
+  min-height:100vh;
+  display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  padding:2rem;
+}
+
+.login-wordmark {
+  font-family:var(--font-head);
+  font-size:2.8rem; font-weight:800;
+  letter-spacing:-0.05em;
+  margin-bottom:0.15rem;
+  background: linear-gradient(135deg, var(--text) 0%, var(--purple-bright) 100%);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+  background-clip:text;
+  animation: fadeUp 0.6s ease both;
+}
+.login-wordmark em { font-style:normal; color:var(--purple); -webkit-text-fill-color:var(--purple-bright); }
+
+.login-tagline {
+  font-size:0.72rem; color:var(--muted);
+  letter-spacing:0.14em; text-transform:uppercase;
+  margin-bottom:2.5rem;
+  animation: fadeUp 0.6s 0.1s ease both;
+}
+
+.login-roles {
+  display:flex; gap:0.6rem; margin-bottom:2rem;
+  animation: fadeUp 0.6s 0.15s ease both;
+}
+
+.role-pill {
+  padding:0.55rem 1.4rem;
+  border-radius:50px;
+  border:1px solid var(--border);
+  background:transparent;
+  color:var(--muted);
+  font-family:var(--font-body);
+  font-size:0.82rem; font-weight:600;
+  cursor:pointer;
+  transition:all var(--transition);
+}
+.role-pill:hover { border-color:var(--purple-bright); color:var(--text); }
+.role-pill.active {
+  background:var(--purple-dim);
+  border-color:var(--purple);
+  color:var(--purple-bright);
+  box-shadow:0 0 20px var(--purple-glow);
+}
+
+.login-card {
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:24px;
+  padding:2.5rem 2.2rem;
+  width:100%; max-width:420px;
+  position:relative; overflow:hidden;
+  animation: cardIn 0.5s 0.2s ease both;
+}
+.login-card::before {
+  content:'';
+  position:absolute; inset:-1px;
+  border-radius:24px;
+  padding:1px;
+  background:linear-gradient(135deg, rgba(138,99,255,0.3), transparent 50%, rgba(0,229,160,0.1));
+  -webkit-mask:linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite:xor; mask-composite:exclude;
+  pointer-events:none;
+}
+
+.login-card h2 {
+  font-family:var(--font-head);
+  font-size:1.4rem; font-weight:800;
+  margin-bottom:0.3rem;
+}
+.login-card .sub { font-size:0.8rem; color:var(--muted); margin-bottom:1.75rem; line-height:1.6; }
+
+.form-group { margin-bottom:1rem; }
+.form-group label {
+  display:block; font-size:0.68rem; font-weight:700;
+  letter-spacing:0.1em; text-transform:uppercase;
+  color:var(--muted); margin-bottom:0.45rem;
+}
+.form-group input {
+  width:100%; background:rgba(22,22,34,0.8);
+  border:1px solid var(--border); border-radius:var(--radius-sm);
+  padding:0.8rem 1rem; color:var(--text);
+  font-family:var(--font-body); font-size:0.88rem;
+  outline:none; transition:border-color var(--transition), box-shadow var(--transition);
+}
+.form-group input:focus {
+  border-color:var(--purple);
+  box-shadow:0 0 0 3px var(--purple-dim);
+}
+.form-group input::placeholder { color:var(--muted); }
+
+.err-box {
+  background:var(--red-dim); border:1px solid rgba(255,77,106,0.25);
+  border-radius:var(--radius-xs); padding:0.65rem 1rem;
+  font-size:0.8rem; color:var(--red); margin-bottom:0.9rem; display:none;
+}
+
+/* ════════ NAV ════════ */
+nav {
+  position:sticky; top:0; z-index:200;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:0 2.5rem; height:62px;
+  background:rgba(8,8,14,0.82);
+  backdrop-filter:blur(24px) saturate(1.5);
+  -webkit-backdrop-filter:blur(24px) saturate(1.5);
+  border-bottom:1px solid var(--border);
+}
+
+.nav-logo {
+  font-family:var(--font-head); font-weight:800;
+  font-size:1.2rem; letter-spacing:-0.03em; color:var(--text);
+  display:flex; align-items:center; gap:0.5rem;
+}
+.nav-logo em { font-style:normal; color:var(--purple-bright); }
+
+.nav-badge {
+  font-size:0.6rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase;
+  background:var(--purple-dim); color:var(--purple-bright);
+  border:1px solid rgba(138,99,255,0.25);
+  padding:3px 10px; border-radius:50px;
+}
+
+.live-indicator {
+  display:flex; align-items:center; gap:0.4rem;
+  font-size:0.72rem; color:var(--muted);
+}
+.live-dot {
+  width:7px; height:7px; border-radius:50%;
+  background:var(--green);
+  box-shadow:0 0 8px var(--green);
+  animation:pulse 2s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1;box-shadow:0 0 6px var(--green)} 50%{opacity:0.6;box-shadow:0 0 14px var(--green)} }
+
+/* ════════ HERO ════════ */
+.hero {
+  position:relative; z-index:1;
+  padding:3.5rem 2.5rem 2rem; text-align:center;
+}
+.hero-eyebrow {
+  font-size:0.68rem; font-weight:700; letter-spacing:0.18em; text-transform:uppercase;
+  color:var(--purple-bright); margin-bottom:0.75rem;
+  display:flex; align-items:center; justify-content:center; gap:0.5rem;
+  animation:fadeUp 0.6s ease both;
+}
+.hero-eyebrow::before,.hero-eyebrow::after {
+  content:''; flex:1; max-width:60px; height:1px;
+  background:linear-gradient(90deg, transparent, rgba(138,99,255,0.4));
+}
+.hero-eyebrow::after { background:linear-gradient(270deg, transparent, rgba(138,99,255,0.4)); }
+
+.hero h1 {
+  font-family:var(--font-head);
+  font-size:clamp(2.2rem,6vw,4.2rem); font-weight:800;
+  line-height:1.0; letter-spacing:-0.04em;
+  margin-bottom:0.15em;
+  animation:fadeUp 0.6s 0.1s ease both;
+}
+.hero h1 .grd {
+  background:linear-gradient(135deg, var(--text) 30%, var(--purple-bright) 100%);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+}
+
+.hero-sub {
+  font-size:0.9rem; color:var(--muted); max-width:480px; margin:0.9rem auto 2rem;
+  line-height:1.75; font-weight:300;
+  animation:fadeUp 0.6s 0.2s ease both;
+}
+
+.hero-stats {
+  display:flex; justify-content:center; gap:3.5rem; margin-bottom:2rem;
+  animation:fadeUp 0.6s 0.3s ease both;
+}
+.hstat { text-align:center; }
+.hstat-num {
+  font-family:var(--font-head); font-size:2rem; font-weight:800;
+  color:var(--text); line-height:1;
+}
+.hstat-num .unit { font-size:1rem; color:var(--purple-bright); }
+.hstat-label { font-size:0.65rem; color:var(--muted); letter-spacing:0.1em; text-transform:uppercase; margin-top:3px; }
+.hstat-divider { width:1px; background:var(--border); align-self:stretch; }
+
+/* ════════ TABS ════════ */
+.tabs-wrapper {
+  position:relative; z-index:1;
+  max-width:980px; margin:0 auto;
+  padding:0 2rem 4rem;
+  animation:fadeUp 0.6s 0.4s ease both;
+}
+
+.tabs {
+  display:flex; gap:0.2rem;
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:18px; padding:5px; margin-bottom:2rem;
+  overflow-x:auto; scrollbar-width:none;
+}
+.tabs::-webkit-scrollbar { display:none; }
+
+.tab-btn {
+  flex:1; padding:0.6rem 0.9rem;
+  background:none; border:none; color:var(--muted);
+  font-family:var(--font-body); font-size:0.8rem; font-weight:500;
+  cursor:pointer; border-radius:13px;
+  transition:all var(--transition); white-space:nowrap;
+  display:flex; align-items:center; justify-content:center; gap:0.4rem;
+}
+.tab-btn:hover { color:var(--text); background:rgba(138,99,255,0.07); }
+.tab-btn.active {
+  background:var(--purple); color:#fff; font-weight:700;
+  box-shadow:0 4px 16px rgba(138,99,255,0.4);
+}
+
+.tab-panel { display:none; }
+.tab-panel.active { display:block; animation:panelIn 0.3s ease both; }
+@keyframes panelIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+
+/* ════════ CARDS ════════ */
+.card {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:20px; padding:2rem; margin-bottom:1.5rem;
+  transition:border-color var(--transition);
+}
+.card:hover { border-color:var(--border-hover); }
+
+.card-title {
+  font-family:var(--font-head); font-size:1.05rem; font-weight:700;
+  margin-bottom:1.5rem; display:flex; align-items:center; gap:0.65rem; color:var(--text);
+}
+.card-icon {
+  width:36px; height:36px; border-radius:10px;
+  background:var(--purple-dim); border:1px solid rgba(138,99,255,0.2);
+  display:grid; place-items:center; font-size:1rem; flex-shrink:0;
+}
+
+/* ════════ FORMS ════════ */
+.form-grid { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+.form-full { grid-column:1/-1; }
+
+label {
+  display:block; font-size:0.68rem; font-weight:700;
+  letter-spacing:0.08em; text-transform:uppercase;
+  color:var(--muted); margin-bottom:0.4rem;
+}
+
+input[type=text], input[type=email], input[type=number], input[type=password], select, textarea {
+  width:100%; background:rgba(22,22,34,0.7);
+  border:1px solid var(--border); border-radius:var(--radius-sm);
+  padding:0.75rem 1rem; color:var(--text);
+  font-family:var(--font-body); font-size:0.88rem;
+  outline:none; transition:border-color var(--transition), box-shadow var(--transition), background var(--transition);
+  appearance:none;
+}
+input:focus, select:focus, textarea:focus {
+  border-color:var(--purple); box-shadow:0 0 0 3px var(--purple-dim);
+  background:rgba(22,22,34,0.95);
+}
+input::placeholder { color:var(--muted); }
+select option { background:#16162e; }
+
+/* ════════ BUTTONS ════════ */
+.btn {
+  display:inline-flex; align-items:center; justify-content:center; gap:0.5rem;
+  padding:0.78rem 1.5rem; border-radius:var(--radius-sm);
+  font-family:var(--font-body); font-size:0.88rem; font-weight:600;
+  cursor:pointer; border:none; transition:all var(--transition);
+  text-decoration:none; position:relative; overflow:hidden; letter-spacing:0.01em;
+}
+.btn::after {
+  content:''; position:absolute; inset:0;
+  background:rgba(255,255,255,0.07); opacity:0;
+  transition:opacity var(--transition);
+}
+.btn:hover::after { opacity:1; }
+
+.btn-primary { background:var(--purple); color:#fff; }
+.btn-primary:hover { background:#9b78ff; transform:translateY(-1px); box-shadow:0 8px 24px rgba(138,99,255,0.4); }
+.btn-primary:active { transform:translateY(0); }
+
+.btn-outline { background:transparent; color:var(--purple-bright); border:1px solid rgba(138,99,255,0.35); }
+.btn-outline:hover { background:var(--purple-dim); border-color:var(--purple); }
+
+.btn-green { background:var(--green); color:#001912; font-weight:700; }
+.btn-green:hover { transform:translateY(-1px); box-shadow:0 8px 24px rgba(0,229,160,0.3); }
+
+.btn-red { background:var(--red); color:#fff; font-weight:700; }
+.btn-red:hover { transform:translateY(-1px); box-shadow:0 8px 24px rgba(255,77,106,0.3); }
+
+.btn-full { width:100%; }
+
+/* loading spinner inside button */
+.btn .loader {
+  display:none; width:14px; height:14px;
+  border:2px solid rgba(255,255,255,0.3); border-top-color:#fff;
+  border-radius:50%; animation:spin 0.7s linear infinite;
+}
+.btn.loading .btn-text { opacity:0.5; }
+.btn.loading .loader { display:inline-block; }
+@keyframes spin { to{ transform:rotate(360deg); } }
+
+/* ════════ METRICS GRID ════════ */
+.metrics-grid {
+  display:grid; grid-template-columns:repeat(4,1fr);
+  gap:1rem; margin-bottom:1.5rem;
+}
+.metric-card {
+  border-radius:var(--radius); padding:1.4rem;
+  background:var(--surface); border:1px solid var(--border);
+  text-align:center; transition:all var(--transition); cursor:default;
+  position:relative; overflow:hidden;
+}
+.metric-card::before {
+  content:''; position:absolute; inset:0; opacity:0;
+  transition:opacity var(--transition);
+}
+.metric-card:hover { transform:translateY(-2px); }
+.metric-card:hover::before { opacity:1; }
+.metric-card.purple::before { background:radial-gradient(circle at 50% 0%, rgba(138,99,255,0.12), transparent 70%); }
+.metric-card.green::before  { background:radial-gradient(circle at 50% 0%, rgba(0,229,160,0.1), transparent 70%); }
+.metric-card.red::before    { background:radial-gradient(circle at 50% 0%, rgba(255,77,106,0.08), transparent 70%); }
+.metric-card.amber::before  { background:radial-gradient(circle at 50% 0%, rgba(255,181,69,0.08), transparent 70%); }
+.metric-icon { font-size:1.4rem; margin-bottom:0.5rem; }
+.metric-val {
+  font-family:var(--font-head); font-size:2rem; font-weight:800;
+  line-height:1; margin-bottom:0.3rem;
+}
+.metric-card.purple .metric-val { color:var(--purple-bright); }
+.metric-card.green  .metric-val { color:var(--green); }
+.metric-card.red    .metric-val { color:var(--red); }
+.metric-card.amber  .metric-val { color:var(--amber); }
+.metric-label { font-size:0.68rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.08em; }
+
+/* ════════ QR ════════ */
+.qr-output {
+  display:flex; flex-direction:column; align-items:center; gap:1rem;
+  padding:2rem; background:rgba(22,22,34,0.6);
+  border:1px dashed rgba(138,99,255,0.25); border-radius:var(--radius);
+  min-height:180px; justify-content:center;
+}
+.qr-output canvas, .qr-output img {
+  border-radius:10px; padding:10px; background:#fff;
+  box-shadow:0 8px 32px rgba(0,0,0,0.5);
+}
+
+/* ════════ SCANNER ════════ */
+.scanner-frame {
+  border-radius:var(--radius); overflow:hidden;
+  border:1px solid var(--border); position:relative;
+  background:rgba(10,10,20,0.8);
+}
+.scan-reticle {
+  position:absolute; inset:0;
+  pointer-events:none; z-index:10;
+  display:flex; align-items:center; justify-content:center;
+}
+.reticle-inner {
+  width:200px; height:200px; position:relative;
+}
+.reticle-corner {
+  position:absolute; width:28px; height:28px;
+  border-color:var(--purple); border-style:solid; border-width:0;
+}
+.reticle-corner.tl { top:0;left:0; border-top-width:3px; border-left-width:3px; border-radius:4px 0 0 0; }
+.reticle-corner.tr { top:0;right:0; border-top-width:3px; border-right-width:3px; border-radius:0 4px 0 0; }
+.reticle-corner.bl { bottom:0;left:0; border-bottom-width:3px; border-left-width:3px; border-radius:0 0 0 4px; }
+.reticle-corner.br { bottom:0;right:0; border-bottom-width:3px; border-right-width:3px; border-radius:0 0 4px 0; }
+.reticle-line {
+  position:absolute; left:5%; width:90%; height:2px;
+  background:linear-gradient(90deg, transparent, var(--purple), transparent);
+  top:0; box-shadow:0 0 8px var(--purple);
+  animation:scanLine 2.5s ease-in-out infinite;
+}
+@keyframes scanLine { 0%,100%{top:5%;opacity:0} 10%,90%{opacity:1} 50%{top:92%} }
+
+/* ════════ SCAN RESULT ════════ */
+.scan-result-card {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:var(--radius); padding:1.5rem;
+  margin-top:1rem; display:none;
+  animation:slideIn 0.3s ease both;
+}
+@keyframes slideIn { from{opacity:0;transform:translateY(-10px)} to{opacity:1;transform:translateY(0)} }
+
+.scan-participant {
+  display:flex; align-items:center; gap:1rem; margin-bottom:1.2rem;
+}
+.avatar {
+  border-radius:12px; background:var(--purple-dim);
+  border:1px solid rgba(138,99,255,0.3); display:grid; place-items:center;
+  font-family:var(--font-head); font-weight:800; color:var(--purple-bright);
+  flex-shrink:0;
+}
+.avatar-lg { width:52px; height:52px; font-size:1.4rem; }
+.avatar-sm { width:34px; height:34px; font-size:0.9rem; }
+.scan-actions { display:flex; gap:0.75rem; }
+
+/* ════════ CHIPS ════════ */
+.chip {
+  display:inline-flex; align-items:center; gap:0.3rem;
+  padding:3px 10px; border-radius:50px;
+  font-size:0.68rem; font-weight:700; letter-spacing:0.05em; white-space:nowrap;
+}
+.chip::before { content:'●'; font-size:0.45rem; }
+.chip-green  { background:var(--green-dim);  color:var(--green);  border:1px solid rgba(0,229,160,0.2); }
+.chip-red    { background:var(--red-dim);    color:var(--red);    border:1px solid rgba(255,77,106,0.2); }
+.chip-amber  { background:var(--amber-dim);  color:var(--amber);  border:1px solid rgba(255,181,69,0.2); }
+.chip-purple { background:var(--purple-dim); color:var(--purple-bright); border:1px solid rgba(138,99,255,0.2); }
+
+/* ════════ TABLE ════════ */
+.table-wrap { overflow-x:auto; border-radius:var(--radius-sm); }
+table { width:100%; border-collapse:collapse; }
+thead th {
+  font-size:0.65rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase;
+  color:var(--muted); padding:0.75rem 1rem; text-align:left;
+  border-bottom:1px solid var(--border);
+}
+tbody tr {
+  border-bottom:1px solid rgba(138,99,255,0.06);
+  transition:background var(--transition);
+}
+tbody tr:hover { background:rgba(138,99,255,0.04); }
+tbody tr:last-child { border-bottom:none; }
+tbody td { padding:0.85rem 1rem; font-size:0.85rem; vertical-align:middle; }
+
+.search-bar { margin-bottom:1.25rem; }
+.search-bar input {
+  background:rgba(22,22,34,0.7); border-radius:var(--radius-sm);
+  padding:0.7rem 1rem 0.7rem 2.5rem; position:relative;
+}
+.search-wrap { position:relative; }
+.search-wrap::before {
+  content:'🔍'; position:absolute; left:0.85rem; top:50%; transform:translateY(-50%);
+  font-size:0.85rem; z-index:1; pointer-events:none;
+}
+
+.empty-state { text-align:center; padding:3rem 2rem; color:var(--muted); }
+.empty-state .empty-icon { font-size:2.5rem; margin-bottom:0.75rem; opacity:0.5; }
+.empty-state p { font-size:0.88rem; }
+
+/* ════════ DAY PILLS ════════ */
+.day-pills { display:flex; gap:0.5rem; margin-bottom:1.5rem; flex-wrap:wrap; }
+.day-pill {
+  padding:0.5rem 1.1rem; border-radius:50px;
+  border:1px solid var(--border); background:transparent;
+  color:var(--muted); font-family:var(--font-body);
+  font-size:0.8rem; font-weight:600; cursor:pointer;
+  transition:all var(--transition);
+}
+.day-pill:hover { border-color:var(--purple); color:var(--text); }
+.day-pill.active {
+  background:var(--purple-dim); border-color:var(--purple);
+  color:var(--purple-bright); box-shadow:0 0 12px var(--purple-glow);
+}
+
+/* ════════ PROGRESS ════════ */
+.progress { height:5px; background:rgba(138,99,255,0.1); border-radius:50px; overflow:hidden; margin-top:0.5rem; }
+.progress-fill { height:100%; background:var(--purple); border-radius:50px; transition:width 0.8s cubic-bezier(0.4,0,0.2,1); }
+
+/* ════════ STUDENT SCREEN ════════ */
+.student-profile {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:20px; padding:2rem; margin-bottom:1.5rem;
+  display:flex; align-items:center; gap:1.5rem;
+  position:relative; overflow:hidden;
+}
+.student-profile::before {
+  content:''; position:absolute; right:-50px; top:-50px;
+  width:200px; height:200px; border-radius:50%;
+  background:radial-gradient(circle, rgba(138,99,255,0.08), transparent 70%);
+}
+.student-avatar {
+  width:72px; height:72px; border-radius:18px;
+  background:var(--purple-dim); border:2px solid rgba(138,99,255,0.4);
+  display:grid; place-items:center;
+  font-family:var(--font-head); font-size:2rem; font-weight:800;
+  color:var(--purple-bright); flex-shrink:0;
+}
+.student-info h2 { font-family:var(--font-head); font-size:1.5rem; font-weight:800; }
+.student-info p  { font-size:0.8rem; color:var(--muted); margin-top:0.2rem; }
+.student-id-tag { font-size:0.72rem; color:var(--purple-bright); margin-top:0.3rem; font-family:var(--font-head); }
+
+.att-day-card {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:var(--radius); padding:1.5rem; margin-bottom:1rem;
+  transition:all var(--transition);
+}
+.att-day-card:hover { border-color:var(--border-hover); }
+.att-day-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:1rem; }
+.att-day-label { font-family:var(--font-head); font-weight:800; font-size:0.95rem; }
+
+.att-times { display:grid; grid-template-columns:1fr 1fr 1fr; gap:0.75rem; }
+.time-block {
+  background:rgba(22,22,34,0.8); border:1px solid var(--border);
+  border-radius:var(--radius-xs); padding:0.75rem;
+  text-align:center;
+}
+.time-val { font-family:var(--font-head); font-size:1.1rem; font-weight:800; }
+.time-lbl { font-size:0.6rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.08em; margin-top:2px; }
+
+/* badge */
+.badge {
+  display:inline-flex; align-items:center; gap:0.35rem;
+  padding:0.3rem 0.8rem; border-radius:50px;
+  font-size:0.7rem; font-weight:700; letter-spacing:0.04em;
+}
+.badge-present { background:var(--green-dim); color:var(--green); border:1px solid rgba(0,229,160,0.25); }
+.badge-absent  { background:var(--red-dim);   color:var(--red);   border:1px solid rgba(255,77,106,0.25); }
+
+/* ════════ FOOTER ════════ */
+footer {
+  position:relative; z-index:1; text-align:center;
+  padding:2rem; font-size:0.72rem; color:var(--muted);
+  border-top:1px solid var(--border);
+}
+footer strong { color:var(--text2); }
+
+/* ════════ TOAST ════════ */
+#toast {
+  position:fixed; bottom:2rem; left:50%; transform:translateX(-50%) translateY(100px);
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:50px; padding:0.75rem 1.5rem;
+  display:flex; align-items:center; gap:0.75rem;
+  font-size:0.85rem; font-weight:500; z-index:9999;
+  box-shadow:0 8px 32px rgba(0,0,0,0.5);
+  transition:transform 0.4s cubic-bezier(0.34,1.56,0.64,1), opacity 0.3s ease;
+  opacity:0; white-space:nowrap;
+  backdrop-filter:blur(16px);
+}
+#toast.show { transform:translateX(-50%) translateY(0); opacity:1; }
+#toast.success { border-color:rgba(0,229,160,0.3); }
+#toast.error   { border-color:rgba(255,77,106,0.3); }
+
+/* ════════ DIVIDER ════════ */
+.divider { height:1px; background:var(--border); margin:1.5rem 0; }
+
+/* ════════ ANIMATIONS ════════ */
+@keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+@keyframes cardIn { from{opacity:0;transform:scale(0.97) translateY(12px)} to{opacity:1;transform:scale(1) translateY(0)} }
+
+/* ════════ RESPONSIVE ════════ */
+@media (max-width:680px) {
+  .form-grid { grid-template-columns:1fr; }
+  .metrics-grid { grid-template-columns:1fr 1fr; }
+  .hero h1 { font-size:2rem; }
+  nav { padding:0 1.25rem; }
+  .tabs-wrapper { padding:0 1rem 3rem; }
+  .student-profile { flex-direction:column; text-align:center; }
+  .att-times { grid-template-columns:1fr 1fr; }
+  .login-roles { flex-wrap:wrap; justify-content:center; }
+  .hero-stats { gap:2rem; }
+}
+</style>
+</head>
+<body>
+
+<div class="ambient"><div class="ambient-mid"></div></div>
+
+<!-- ══════════════════════ LOGIN ══════════════════════ -->
+<div id="screen-login" class="screen active">
+  <div class="login-page">
+    <div class="login-wordmark">ACC<em>elerate</em>'26</div>
+    <div class="login-tagline">Check-In System &middot; Tech Week 2026</div>
+
+    <div class="login-roles">
+      <button class="role-pill active" id="role-admin-btn" onclick="setLoginRole('admin')">🔐 Admin</button>
+      <button class="role-pill" id="role-student-btn" onclick="setLoginRole('student')">🎓 Student</button>
+    </div>
+
+    <!-- Admin -->
+    <div class="login-card" id="admin-login-card">
+      <h2>Admin Login</h2>
+      <p class="sub">Access the full check-in dashboard, QR tools, and attendance records.</p>
+      <div id="admin-error" class="err-box">Invalid username or password.</div>
+      <div class="form-group">
+        <label>Username</label>
+        <input type="text" id="admin-user" placeholder="Enter username" autocomplete="off"/>
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="admin-pass" placeholder="Enter password" onkeydown="if(event.key==='Enter')adminLogin()"/>
+      </div>
+      <button class="btn btn-primary btn-full" style="margin-top:0.75rem" onclick="adminLogin()" id="admin-login-btn">
+        <span class="btn-text">Sign In as Admin</span>
+        <span class="loader"></span>
+      </button>
+    </div>
+
+    <!-- Student -->
+    <div class="login-card" id="student-login-card" style="display:none">
+      <h2>Student Login</h2>
+      <p class="sub">View your personal attendance record for all 3 days of ACCelerate'26.</p>
+      <div id="student-error" class="err-box">Participant not found. Please check your ID.</div>
+      <div class="form-group">
+        <label>Participant ID</label>
+        <input type="text" id="student-id-input" placeholder="e.g. ACC26-1001" autocomplete="off" onkeydown="if(event.key==='Enter')studentLogin()"/>
+      </div>
+      <button class="btn btn-primary btn-full" style="margin-top:0.75rem" onclick="studentLogin()" id="student-login-btn">
+        <span class="btn-text">View My Attendance</span>
+        <span class="loader"></span>
+      </button>
+      <p style="font-size:0.72rem;color:var(--muted);margin-top:1rem;text-align:center">Your Participant ID was issued at registration</p>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════ ADMIN ══════════════════════ -->
+<div id="screen-admin" class="screen">
+  <nav>
+    <div class="nav-logo">ACC<em>elerate</em>'26</div>
+    <div style="display:flex;align-items:center;gap:0.9rem">
+      <div class="live-indicator"><div class="live-dot"></div>Live</div>
+      <span class="nav-badge">Admin</span>
+      <button class="btn btn-outline" style="font-size:0.72rem;padding:0.35rem 0.8rem;" onclick="logout()">Sign Out</button>
+    </div>
+  </nav>
+
+  <section class="hero">
+    <div class="hero-eyebrow">ACCelerate '26 · Tech Week</div>
+    <h1><span class="grd">PARTICIPANT<br>CHECK-IN SYSTEM</span></h1>
+    <p class="hero-sub">QR-powered entry management for all 3 days. Real-time, reliable, production-ready.</p>
+    <div class="hero-stats">
+      <div class="hstat">
+        <div class="hstat-num" id="stat-total">—</div>
+        <div class="hstat-label">Registered</div>
+      </div>
+      <div class="hstat-divider"></div>
+      <div class="hstat">
+        <div class="hstat-num"><span id="stat-checkedin">—</span><span class="unit"> in</span></div>
+        <div class="hstat-label">Checked In Today</div>
+      </div>
+      <div class="hstat-divider"></div>
+      <div class="hstat">
+        <div class="hstat-num">3</div>
+        <div class="hstat-label">Event Days</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="tabs-wrapper">
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('register',this)">📋 Register</button>
+      <button class="tab-btn" onclick="switchTab('generate',this)">🎫 QR Generator</button>
+      <button class="tab-btn" onclick="switchTab('scan',this)">📷 Scanner</button>
+      <button class="tab-btn" onclick="switchTab('dashboard',this)">📊 Dashboard</button>
+      <button class="tab-btn" onclick="switchTab('attendance',this)">📅 Attendance</button>
+    </div>
+
+    <!-- ─ REGISTER ─ -->
+    <div class="tab-panel active" id="tab-register">
+      <div class="card">
+        <div class="card-title"><span class="card-icon">📋</span>Register Participant</div>
+        <div class="form-grid">
+          <div><label>Full Name *</label><input type="text" id="reg-name" placeholder="e.g. Arjun Sharma"/></div>
+          <div><label>Email *</label><input type="email" id="reg-email" placeholder="arjun@college.edu"/></div>
+          <div><label>Roll Number</label><input type="text" id="reg-roll" placeholder="e.g. CS22001"/></div>
+          <div><label>Department</label><input type="text" id="reg-dept" placeholder="e.g. Computer Science"/></div>
+          <div><label>Event / Team</label><input type="text" id="reg-event" placeholder="e.g. Hackathon – Team Nova"/></div>
+          <div><label>Phone</label><input type="text" id="reg-phone" placeholder="+91 XXXXX XXXXX"/></div>
+          <div class="form-full">
+            <button class="btn btn-primary btn-full" onclick="registerParticipant()" id="reg-btn">
+              <span class="btn-text">Register &amp; Generate QR</span>
+              <span class="loader"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" id="reg-result" style="display:none">
+        <div class="card-title"><span class="card-icon">✅</span>Registration Successful</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:2rem;align-items:start">
+          <div>
+            <p style="font-size:0.82rem;color:var(--muted);margin-bottom:1rem">Participant ID assigned. QR code is ready.</p>
+            <div id="reg-info" style="font-size:0.85rem;line-height:2.1"></div>
+            <div style="margin-top:1rem;display:flex;gap:0.75rem;flex-wrap:wrap">
+              <button class="btn btn-outline" onclick="downloadQR('reg-qr-canvas')">⬇ Download QR</button>
+              <button class="btn btn-outline" onclick="window.print()">🖨 Print</button>
+            </div>
+          </div>
+          <div class="qr-output" id="qr-output"><div id="reg-qr-canvas"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─ QR GENERATOR ─ -->
+    <div class="tab-panel" id="tab-generate">
+      <div class="card">
+        <div class="card-title"><span class="card-icon">🎫</span>Lookup &amp; Generate QR</div>
+        <div style="display:grid;grid-template-columns:1fr auto;gap:0.75rem;align-items:end;margin-bottom:1.5rem">
+          <div>
+            <label>Search by Name, Roll No, or Email</label>
+            <input type="text" id="gen-search" placeholder="Type to search…" onkeydown="if(event.key==='Enter')searchParticipant()"/>
+          </div>
+          <button class="btn btn-primary" onclick="searchParticipant()">Search</button>
+        </div>
+        <div id="search-results"></div>
+      </div>
+
+      <div class="card" id="gen-result" style="display:none">
+        <div class="card-title"><span class="card-icon">🎫</span>QR Code</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:2rem;align-items:start">
+          <div id="gen-info"></div>
+          <div class="qr-output"><div id="gen-qr-canvas"></div></div>
+        </div>
+        <div style="margin-top:1.5rem;display:flex;gap:0.75rem">
+          <button class="btn btn-outline" onclick="downloadQR('gen-qr-canvas')">⬇ Download QR</button>
+          <button class="btn btn-outline" onclick="window.print()">🖨 Print</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─ SCANNER ─ -->
+    <div class="tab-panel" id="tab-scan">
+      <div class="card">
+        <div class="card-title"><span class="card-icon">📷</span>QR Scanner</div>
+        <div class="day-pills">
+          <button class="day-pill active" onclick="setDay(1,this)">Day 1</button>
+          <button class="day-pill" onclick="setDay(2,this)">Day 2</button>
+          <button class="day-pill" onclick="setDay(3,this)">Day 3</button>
+        </div>
+        <div class="scanner-frame">
+          <div id="reader" style="width:100%"></div>
+          <div class="scan-reticle">
+            <div class="reticle-inner">
+              <div class="reticle-corner tl"></div>
+              <div class="reticle-corner tr"></div>
+              <div class="reticle-corner bl"></div>
+              <div class="reticle-corner br"></div>
+              <div class="reticle-line"></div>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;gap:0.75rem;margin-top:1rem;align-items:center">
+          <button class="btn btn-primary" id="start-scan-btn" onclick="startScanner()">▶ Start Scanner</button>
+          <button class="btn btn-outline" id="stop-scan-btn" onclick="stopScanner()" style="display:none">⏹ Stop</button>
+          <div style="margin-left:auto;font-size:0.8rem;color:var(--muted)">Day: <strong id="current-day-label" style="color:var(--purple-bright)">Day 1</strong></div>
+        </div>
+        <div class="divider"></div>
+        <p style="font-size:0.78rem;color:var(--muted);margin-bottom:0.75rem">Or enter Participant ID manually:</p>
+        <div style="display:grid;grid-template-columns:1fr auto auto;gap:0.75rem">
+          <input type="text" id="manual-id" placeholder="Participant ID e.g. ACC26-XXXXXX"/>
+          <button class="btn btn-green" onclick="manualCheckIn()">Check In</button>
+          <button class="btn btn-red" onclick="manualCheckOut()">Check Out</button>
+        </div>
+      </div>
+
+      <div class="scan-result-card" id="scan-result">
+        <div class="scan-participant">
+          <div class="avatar avatar-lg" id="scan-avatar">?</div>
+          <div>
+            <h4 style="font-family:var(--font-head);font-size:1.1rem;font-weight:800" id="scan-name">—</h4>
+            <p style="font-size:0.8rem;color:var(--muted);margin-top:0.2rem" id="scan-meta">—</p>
+          </div>
+          <div style="margin-left:auto" id="scan-chip"></div>
+        </div>
+        <div class="scan-actions">
+          <button class="btn btn-green" onclick="performAction('checkin')">✓ Check In</button>
+          <button class="btn btn-red" onclick="performAction('checkout')">✗ Check Out</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─ DASHBOARD ─ -->
+    <div class="tab-panel" id="tab-dashboard">
+      <div class="metrics-grid">
+        <div class="metric-card purple"><div class="metric-icon">👥</div><div class="metric-val" id="dash-total">0</div><div class="metric-label">Registered</div></div>
+        <div class="metric-card green"><div class="metric-icon">✅</div><div class="metric-val" id="dash-in">0</div><div class="metric-label">Currently Inside</div></div>
+        <div class="metric-card red"><div class="metric-icon">🚪</div><div class="metric-val" id="dash-out">0</div><div class="metric-label">Checked Out</div></div>
+        <div class="metric-card amber"><div class="metric-icon">📊</div><div class="metric-val" id="dash-pct">0<span style="font-size:1rem">%</span></div><div class="metric-label">Attendance Rate</div></div>
+      </div>
+
+      <div class="card" style="margin-bottom:1.5rem">
+        <div class="card-title"><span class="card-icon">📊</span>Day-wise Summary</div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1rem">
+          <div id="day-summary-1"></div>
+          <div id="day-summary-2"></div>
+          <div id="day-summary-3"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title" style="justify-content:space-between">
+          <div style="display:flex;align-items:center;gap:0.65rem"><span class="card-icon">📋</span>All Participants</div>
+          <button class="btn btn-outline" style="font-size:0.72rem;padding:0.4rem 0.9rem" onclick="loadDashboard()">↻ Refresh</button>
+        </div>
+        <div class="search-bar search-wrap">
+          <input type="text" id="dash-search" placeholder="Filter by name, roll, dept…" oninput="filterTable()"/>
+        </div>
+        <div class="table-wrap">
+          <table id="participants-table">
+            <thead><tr><th>Name</th><th>Roll No</th><th>Dept</th><th>Event</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="participants-tbody">
+              <tr><td colspan="6"><div class="empty-state"><div class="empty-icon">⏳</div><p>Loading…</p></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─ ATTENDANCE ─ -->
+    <div class="tab-panel" id="tab-attendance">
+      <div class="card">
+        <div class="card-title" style="justify-content:space-between">
+          <div style="display:flex;align-items:center;gap:0.65rem"><span class="card-icon">📅</span>Attendance Records</div>
+          <div style="font-size:0.8rem;color:var(--muted)">Total present: <strong id="att-total-present" style="color:var(--green)">0</strong></div>
+        </div>
+        <div class="day-pills">
+          <button class="day-pill active" onclick="loadAttendance(1,this)">Day 1</button>
+          <button class="day-pill" onclick="loadAttendance(2,this)">Day 2</button>
+          <button class="day-pill" onclick="loadAttendance(3,this)">Day 3</button>
+          <button class="day-pill" onclick="loadAttendance('all',this)">All Days</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Participant</th><th>Roll No</th><th>Day</th><th>Check In</th><th>Check Out</th><th>Duration</th></tr></thead>
+            <tbody id="attendance-tbody">
+              <tr><td colspan="6"><div class="empty-state"><div class="empty-icon">📅</div><p>No records yet.</p></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <footer>ACCelerate<strong>'26</strong> — QR Check-In System &nbsp;·&nbsp; Tech Week 2026</footer>
+</div>
+
+<!-- ══════════════════════ STUDENT ══════════════════════ -->
+<div id="screen-student" class="screen">
+  <nav>
+    <div class="nav-logo">ACC<em>elerate</em>'26</div>
+    <div style="display:flex;align-items:center;gap:0.9rem">
+      <div class="live-indicator"><div class="live-dot"></div>Live</div>
+      <span class="nav-badge">Student</span>
+      <button class="btn btn-outline" style="font-size:0.72rem;padding:0.35rem 0.8rem" onclick="logout()">Sign Out</button>
+    </div>
+  </nav>
+  <div style="position:relative;z-index:1;max-width:720px;margin:0 auto;padding:2.5rem 2rem 4rem">
+    <div class="student-profile">
+      <div class="student-avatar" id="stu-avatar">?</div>
+      <div class="student-info">
+        <h2 id="stu-name">—</h2>
+        <p id="stu-details">—</p>
+        <p class="student-id-tag" id="stu-id">—</p>
+      </div>
+    </div>
+    <div class="metrics-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:1.5rem">
+      <div class="metric-card purple"><div class="metric-icon">📅</div><div class="metric-val" id="stu-total-days">0<span style="font-size:1rem">/3</span></div><div class="metric-label">Days Attended</div></div>
+      <div class="metric-card green"><div class="metric-icon">✅</div><div class="metric-val" id="stu-checkins">0</div><div class="metric-label">Check-Ins</div></div>
+      <div class="metric-card amber"><div class="metric-icon">⏱</div><div class="metric-val" id="stu-total-time">0h</div><div class="metric-label">Total Time</div></div>
+    </div>
+    <h3 style="font-family:var(--font-head);font-size:0.85rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);margin-bottom:1rem">Your Attendance</h3>
+    <div id="stu-attendance-days"></div>
+  </div>
+  <footer>ACCelerate<strong>'26</strong> — QR Check-In System &nbsp;·&nbsp; Tech Week 2026</footer>
+</div>
+
+<!-- TOAST -->
+<div id="toast"><span id="toast-icon">✅</span><span id="toast-msg">Success</span></div>
+
+<script>
+// ════════════════════════════════════════
+//  CONFIG — update these two values
+// ════════════════════════════════════════
+const SUPABASE_URL  = 'https://ydbpcgvjvmecoykspcrl.supabase.co';
+const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlkYnBjZ3Zqdm1lY295a3NwY3JsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkwMDc0NDAsImV4cCI6MjA5NDU4MzQ0MH0.oanC-2szoN9Y9Xy_hWFApva3sUR5QJygNcdPE-CtOyA';
+
+// Admin credentials (change these!)
+const ADMIN_USER = 'acc';
+const ADMIN_PASS = '1234';
+
+// ════════════════════════════════════════
+//  INIT SUPABASE
+// ════════════════════════════════════════
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+
+// ════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════
+let currentRole = null;
+let currentStudentData = null;
+let currentDay = 1;
+let scanner = null;
+let scannedParticipant = null;
+let allParticipants = [];
+
+// ════════════════════════════════════════
+//  SCREEN
+// ════════════════════════════════════════
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + id).classList.add('active');
+  window.scrollTo(0,0);
+}
+
+// ════════════════════════════════════════
+//  LOGIN ROLE
+// ════════════════════════════════════════
+function setLoginRole(role) {
+  document.getElementById('admin-login-card').style.display   = role === 'admin'   ? '' : 'none';
+  document.getElementById('student-login-card').style.display = role === 'student' ? '' : 'none';
+  document.getElementById('role-admin-btn').classList.toggle('active',   role === 'admin');
+  document.getElementById('role-student-btn').classList.toggle('active', role === 'student');
+}
+
+// ════════════════════════════════════════
+//  ADMIN LOGIN
+// ════════════════════════════════════════
+async function adminLogin() {
+  const user = document.getElementById('admin-user').value.trim();
+  const pass = document.getElementById('admin-pass').value;
+  const errEl = document.getElementById('admin-error');
+  const btn   = document.getElementById('admin-login-btn');
+  errEl.style.display = 'none';
+  setLoading(btn, true);
+  await delay(300);
+  if (user === ADMIN_USER && pass === ADMIN_PASS) {
+    currentRole = 'admin';
+    showScreen('admin');
+    await loadDashboard();
+    await updateHeroStats();
+    toast('Welcome back, Admin! 👋', 'success');
+  } else {
+    errEl.style.display = 'block';
+  }
+  setLoading(btn, false);
+}
+
+// ════════════════════════════════════════
+//  STUDENT LOGIN
+// ════════════════════════════════════════
+async function studentLogin() {
+  const pid   = document.getElementById('student-id-input').value.trim();
+  const errEl = document.getElementById('student-error');
+  const btn   = document.getElementById('student-login-btn');
+  errEl.style.display = 'none';
+  if (!pid) { errEl.textContent = 'Please enter your Participant ID.'; errEl.style.display = 'block'; return; }
+  setLoading(btn, true);
+  try {
+    const { data, error } = await supabase.from('participants').select('*').eq('id', pid).single();
+    if (error || !data) {
+      errEl.textContent = 'Participant ID not found. Please check and try again.';
+      errEl.style.display = 'block';
+    } else {
+      currentRole = 'student';
+      currentStudentData = data;
+      showScreen('student');
+      await renderStudentDashboard(data);
+      toast('Welcome, ' + data.name.split(' ')[0] + '! 🎉', 'success');
+    }
+  } catch(e) {
+    errEl.textContent = 'Connection error. Please try again.';
+    errEl.style.display = 'block';
+  }
+  setLoading(btn, false);
+}
+
+// ════════════════════════════════════════
+//  LOGOUT
+// ════════════════════════════════════════
+function logout() {
+  currentRole = null; currentStudentData = null;
+  document.getElementById('student-id-input').value = '';
+  document.getElementById('admin-user').value = '';
+  document.getElementById('admin-pass').value = '';
+  showScreen('login');
+}
+
+// ════════════════════════════════════════
+//  TABS
+// ════════════════════════════════════════
+function switchTab(id, el) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  if (el) el.classList.add('active');
+  if (id === 'dashboard')  loadDashboard();
+  if (id === 'attendance') loadAttendance(1);
+}
+
+// ════════════════════════════════════════
+//  REGISTER
+// ════════════════════════════════════════
+async function registerParticipant() {
+  const name  = document.getElementById('reg-name').value.trim();
+  const email = document.getElementById('reg-email').value.trim();
+  const roll  = document.getElementById('reg-roll').value.trim();
+  const dept  = document.getElementById('reg-dept').value.trim();
+  const ev    = document.getElementById('reg-event').value.trim();
+  const phone = document.getElementById('reg-phone').value.trim();
+  if (!name || !email) { toast('Name and Email are required', 'error'); return; }
+  const btn = document.getElementById('reg-btn');
+  setLoading(btn, true);
+  const pid = 'ACC26-' + Date.now().toString().slice(-6);
+  const participant = { id: pid, name, email, roll_no: roll, department: dept, event_team: ev, phone, status: 'registered', created_at: new Date().toISOString() };
+  const { error } = await supabase.from('participants').insert([participant]);
+  setLoading(btn, false);
+  if (error) { toast('Error: ' + error.message, 'error'); return; }
+  showRegistrationResult(participant);
+  toast('Participant registered! 🎉', 'success');
+  await updateHeroStats();
+  // clear form
+  ['reg-name','reg-email','reg-roll','reg-dept','reg-event','reg-phone'].forEach(id => document.getElementById(id).value = '');
+}
+
+function showRegistrationResult(p) {
+  const wrap = document.getElementById('reg-result');
+  wrap.style.display = 'block';
+  document.getElementById('reg-info').innerHTML = `
+    <div style="display:grid;grid-template-columns:auto 1fr;gap:0.3rem 1rem;font-size:0.85rem">
+      <div style="color:var(--muted)">ID</div><div><strong style="font-family:var(--font-head);color:var(--purple-bright)">${p.id}</strong></div>
+      <div style="color:var(--muted)">Name</div><div>${p.name}</div>
+      <div style="color:var(--muted)">Roll No</div><div>${p.roll_no || '—'}</div>
+      <div style="color:var(--muted)">Dept</div><div>${p.department || '—'}</div>
+      <div style="color:var(--muted)">Event</div><div>${p.event_team || '—'}</div>
+    </div>`;
+  generateQRCode('reg-qr-canvas', p.id);
+  wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ════════════════════════════════════════
+//  QR CODE
+// ════════════════════════════════════════
+function generateQRCode(targetId, data) {
+  const el = document.getElementById(targetId);
+  el.innerHTML = '';
+  new QRCode(el, { text: data, width: 180, height: 180, colorDark: '#0a0a14', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.H });
+}
+
+function downloadQR(canvasId) {
+  const el = document.getElementById(canvasId);
+  const canvas = el.querySelector('canvas') || el.querySelector('img');
+  if (!canvas) { toast('Generate a QR first', 'error'); return; }
+  const link = document.createElement('a');
+  link.href = canvas.tagName === 'CANVAS' ? canvas.toDataURL('image/png') : canvas.src;
+  link.download = 'QR_ACCelerate26.png';
+  link.click();
+}
+
+// ════════════════════════════════════════
+//  SEARCH PARTICIPANT
+// ════════════════════════════════════════
+async function searchParticipant() {
+  const q = document.getElementById('gen-search').value.trim();
+  if (!q) { toast('Enter a search term', 'error'); return; }
+  const { data, error } = await supabase.from('participants')
+    .select('*')
+    .or(`name.ilike.%${q}%,roll_no.ilike.%${q}%,email.ilike.%${q}%,id.ilike.%${q}%`);
+  if (error) { toast('Search error', 'error'); return; }
+  const results = data || [];
+  const wrap = document.getElementById('search-results');
+  if (!results.length) { wrap.innerHTML = '<p style="color:var(--muted);font-size:0.85rem;padding:1rem 0">No participants found.</p>'; return; }
+  wrap.innerHTML = results.map(p => `
+    <div style="display:flex;align-items:center;gap:1rem;padding:0.8rem 1rem;border-radius:var(--radius-sm);cursor:pointer;border:1px solid var(--border);margin-bottom:0.5rem;background:rgba(22,22,34,0.7);transition:all var(--transition)" 
+         onmouseover="this.style.borderColor='var(--purple)'" onmouseout="this.style.borderColor='var(--border)'"
+         onclick="selectForQR('${p.id}')">
+      <div class="avatar avatar-sm">${p.name[0]}</div>
+      <div>
+        <div style="font-weight:600;font-size:0.88rem">${p.name}</div>
+        <div style="font-size:0.74rem;color:var(--muted)">${p.roll_no || p.email} · ${p.department || 'N/A'}</div>
+      </div>
+      <div style="margin-left:auto"><span class="chip chip-purple">${p.id}</span></div>
+    </div>`).join('');
+}
+
+async function selectForQR(pid) {
+  const { data: p } = await supabase.from('participants').select('*').eq('id', pid).single();
+  if (!p) return;
+  document.getElementById('gen-result').style.display = 'block';
+  document.getElementById('gen-info').innerHTML = `
+    <div style="font-family:var(--font-head);font-size:1.3rem;font-weight:800;margin-bottom:0.75rem">${p.name}</div>
+    <div style="display:grid;gap:0.5rem;font-size:0.83rem">
+      <div><span style="color:var(--muted)">ID: </span><strong style="color:var(--purple-bright)">${p.id}</strong></div>
+      <div><span style="color:var(--muted)">Roll: </span>${p.roll_no || '—'}</div>
+      <div><span style="color:var(--muted)">Dept: </span>${p.department || '—'}</div>
+      <div><span style="color:var(--muted)">Event: </span>${p.event_team || '—'}</div>
+      <div><span style="color:var(--muted)">Email: </span>${p.email}</div>
+    </div>`;
+  generateQRCode('gen-qr-canvas', p.id);
+  document.getElementById('gen-result').scrollIntoView({ behavior: 'smooth' });
+}
+
+// ════════════════════════════════════════
+//  DAY SELECTOR
+// ════════════════════════════════════════
+function setDay(d, el) {
+  currentDay = d;
+  document.querySelectorAll('#tab-scan .day-pill').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('current-day-label').textContent = 'Day ' + d;
+}
+
+// ════════════════════════════════════════
+//  SCANNER
+// ════════════════════════════════════════
+async function startScanner() {
+  if (scanner) return;
+  try {
+    scanner = new Html5QrcodeScanner('reader', { fps: 10, qrbox: { width: 240, height: 240 }, rememberLastUsedCamera: true }, false);
+    scanner.render(onScanSuccess, () => {});
+    document.getElementById('start-scan-btn').style.display = 'none';
+    document.getElementById('stop-scan-btn').style.display  = 'inline-flex';
+  } catch(e) { toast('Camera error: ' + e.message, 'error'); }
+}
+
+function stopScanner() {
+  if (scanner) { scanner.clear(); scanner = null; }
+  document.getElementById('start-scan-btn').style.display = 'inline-flex';
+  document.getElementById('stop-scan-btn').style.display  = 'none';
+}
+
+async function onScanSuccess(decodedText) {
+  stopScanner();
+  await lookupParticipant(decodedText.trim());
+}
+
+async function lookupParticipant(pid) {
+  const { data: p } = await supabase.from('participants').select('*').eq('id', pid).single();
+  if (!p) { toast('Participant not found: ' + pid, 'error'); return; }
+  scannedParticipant = p;
+  const resultEl = document.getElementById('scan-result');
+  resultEl.style.display = 'block';
+  document.getElementById('scan-avatar').textContent = p.name[0].toUpperCase();
+  document.getElementById('scan-name').textContent   = p.name;
+  document.getElementById('scan-meta').textContent   = [p.roll_no || p.email, p.department, p.event_team].filter(Boolean).join(' · ');
+  const rec = await getTodayRecord(pid);
+  const chipEl = document.getElementById('scan-chip');
+  if (!rec)             chipEl.innerHTML = '<span class="chip chip-amber">Not Checked In</span>';
+  else if (!rec.check_out) chipEl.innerHTML = '<span class="chip chip-green">Currently Inside</span>';
+  else                  chipEl.innerHTML = '<span class="chip chip-red">Checked Out</span>';
+  resultEl.scrollIntoView({ behavior: 'smooth' });
+}
+
+async function getTodayRecord(pid) {
+  const today = new Date().toISOString().split('T')[0];
+  const { data } = await supabase.from('attendance').select('*').eq('participant_id', pid).eq('day', currentDay).eq('date', today).maybeSingle();
+  return data;
+}
+
+async function performAction(action) {
+  if (!scannedParticipant) return;
+  await doCheckInOut(scannedParticipant.id, action);
+  scannedParticipant = null;
+  document.getElementById('scan-result').style.display = 'none';
+}
+
+async function manualCheckIn() {
+  const pid = document.getElementById('manual-id').value.trim();
+  if (!pid) { toast('Enter Participant ID', 'error'); return; }
+  await lookupParticipant(pid);
+}
+
+async function manualCheckOut() {
+  const pid = document.getElementById('manual-id').value.trim();
+  if (!pid) { toast('Enter Participant ID', 'error'); return; }
+  await doCheckInOut(pid, 'checkout');
+}
+
+async function doCheckInOut(pid, action) {
+  const now = new Date();
+  const today = now.toISOString().split('T')[0];
+  const timeStr = now.toTimeString().slice(0,5);
+  if (action === 'checkin') {
+    const existing = await getTodayRecord(pid);
+    if (existing) { toast('Already checked in for Day ' + currentDay, 'error'); return; }
+    const { error } = await supabase.from('attendance').insert([{ participant_id: pid, day: currentDay, date: today, check_in: timeStr }]);
+    if (error) { toast('Check-in error: ' + error.message, 'error'); return; }
+    await supabase.from('participants').update({ status: 'checked_in' }).eq('id', pid);
+  } else {
+    const rec = await getTodayRecord(pid);
+    if (!rec)           { toast('Not checked in yet for today', 'error'); return; }
+    if (rec.check_out)  { toast('Already checked out', 'error'); return; }
+    const { error } = await supabase.from('attendance').update({ check_out: timeStr }).eq('id', rec.id);
+    if (error) { toast('Check-out error: ' + error.message, 'error'); return; }
+    await supabase.from('participants').update({ status: 'checked_out' }).eq('id', pid);
+  }
+  toast(action === 'checkin' ? '✅ Checked in successfully' : '🚪 Checked out successfully', 'success');
+  await updateHeroStats();
+}
+
+// ════════════════════════════════════════
+//  DASHBOARD
+// ════════════════════════════════════════
+async function loadDashboard() {
+  const { data: participants } = await supabase.from('participants').select('*').order('created_at', { ascending: false });
+  const { data: attendanceAll } = await supabase.from('attendance').select('*');
+  const pList = participants || [];
+  const aList = attendanceAll || [];
+  allParticipants = pList;
+  const total = pList.length;
+  const today = new Date().toISOString().split('T')[0];
+  const todayRecs = aList.filter(a => a.date === today);
+  const checkedIn  = todayRecs.filter(a => !a.check_out).length;
+  const checkedOut = todayRecs.filter(a => !!a.check_out).length;
+  const pct = total ? Math.round((todayRecs.length / total) * 100) : 0;
+  document.getElementById('dash-total').textContent = total;
+  document.getElementById('dash-in').textContent    = checkedIn;
+  document.getElementById('dash-out').textContent   = checkedOut;
+  document.getElementById('dash-pct').innerHTML     = pct + '<span style="font-size:1rem">%</span>';
+  document.getElementById('stat-total').textContent    = total;
+  document.getElementById('stat-checkedin').textContent = checkedIn;
+  [1,2,3].forEach(d => {
+    const dayRecs = aList.filter(a => a.day === d);
+    const dp = total ? Math.round(dayRecs.length / total * 100) : 0;
+    document.getElementById('day-summary-' + d).innerHTML = `
+      <div style="background:var(--surface2s);border:1px solid var(--border);border-radius:var(--radius-sm);padding:1.1rem;text-align:center">
+        <div style="font-family:var(--font-head);font-size:1.5rem;font-weight:800;color:var(--purple-bright)">${dayRecs.length}</div>
+        <div style="font-size:0.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin:0.25rem 0">Day ${d}</div>
+        <div class="progress"><div class="progress-fill" style="width:${dp}%"></div></div>
+      </div>`;
+  });
+  const tbody = document.getElementById('participants-tbody');
+  if (!pList.length) {
+    tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state"><div class="empty-icon">📭</div><p>No participants registered yet.</p></div></td></tr>';
+    return;
+  }
+  const attMap = {};
+  aList.forEach(a => { if (!attMap[a.participant_id]) attMap[a.participant_id] = []; attMap[a.participant_id].push(a); });
+  tbody.innerHTML = pList.map(p => {
+    const attDays = (attMap[p.id] || []).length;
+    return `<tr data-search="${(p.name+' '+(p.roll_no||'')+' '+(p.department||'')+' '+(p.event_team||'')).toLowerCase()}">
+      <td>
+        <div style="display:flex;align-items:center;gap:0.65rem">
+          <div class="avatar avatar-sm">${p.name[0]}</div>
+          <div>
+            <div style="font-weight:600">${p.name}</div>
+            <div style="font-size:0.72rem;color:var(--muted)">${p.email}</div>
+          </div>
+        </div>
+      </td>
+      <td><code style="font-size:0.75rem;color:var(--purple-bright);font-family:monospace">${p.roll_no || '—'}</code></td>
+      <td style="color:var(--text2);font-size:0.82rem">${p.department || '—'}</td>
+      <td style="font-size:0.8rem">${p.event_team || '—'}</td>
+      <td>${statusChip(p.status)}</td>
+      <td>
+        <div style="display:flex;gap:0.4rem;align-items:center">
+          <button class="btn btn-outline" style="font-size:0.7rem;padding:0.3rem 0.7rem" onclick="quickCheckIn('${p.id}')">In</button>
+          <button class="btn btn-outline" style="font-size:0.7rem;padding:0.3rem 0.7rem;color:var(--red);border-color:rgba(255,77,106,0.3)" onclick="quickCheckOut('${p.id}')">Out</button>
+          <span style="font-size:0.7rem;color:var(--muted)">${attDays}/3</span>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+async function quickCheckIn(pid)  { await doCheckInOut(pid, 'checkin');  await loadDashboard(); }
+async function quickCheckOut(pid) { await doCheckInOut(pid, 'checkout'); await loadDashboard(); }
+
+function statusChip(status) {
+  if (status === 'checked_in')  return '<span class="chip chip-green">Checked In</span>';
+  if (status === 'checked_out') return '<span class="chip chip-red">Checked Out</span>';
+  return '<span class="chip chip-amber">Registered</span>';
+}
+
+function filterTable() {
+  const q = document.getElementById('dash-search').value.toLowerCase();
+  document.querySelectorAll('#participants-tbody tr').forEach(tr => {
+    tr.style.display = (tr.dataset.search || '').includes(q) ? '' : 'none';
+  });
+}
+
+// ════════════════════════════════════════
+//  ATTENDANCE
+// ════════════════════════════════════════
+async function loadAttendance(day, el) {
+  if (el) {
+    document.querySelectorAll('#tab-attendance .day-pill').forEach(p => p.classList.remove('active'));
+    el.classList.add('active');
+  }
+  let query = supabase.from('attendance').select('*, participants(name,roll_no)');
+  if (day !== 'all') query = query.eq('day', day);
+  const { data } = await query.order('check_in', { ascending: false });
+  const records = data || [];
+  const uniqueStudents = new Set(records.map(r => r.participant_id));
+  document.getElementById('att-total-present').textContent = uniqueStudents.size;
+  const tbody = document.getElementById('attendance-tbody');
+  if (!records.length) { tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state"><div class="empty-icon">📅</div><p>No attendance records.</p></div></td></tr>'; return; }
+  tbody.innerHTML = records.map(r => {
+    const p = r.participants || {};
+    const duration = r.check_in && r.check_out ? calcDuration(r.check_in, r.check_out) : '—';
+    return `<tr>
+      <td style="font-weight:600">${p.name || r.participant_id}</td>
+      <td><code style="font-size:0.75rem;color:var(--purple-bright)">${p.roll_no || '—'}</code></td>
+      <td><span class="chip chip-purple">Day ${r.day}</span></td>
+      <td style="color:var(--green)">${r.check_in || '—'}</td>
+      <td style="color:var(--red)">${r.check_out || '—'}</td>
+      <td style="color:var(--muted)">${duration}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ════════════════════════════════════════
+//  HERO STATS
+// ════════════════════════════════════════
+async function updateHeroStats() {
+  const { count: total } = await supabase.from('participants').select('*', { count: 'exact', head: true });
+  const today = new Date().toISOString().split('T')[0];
+  const { data: todayRecs } = await supabase.from('attendance').select('id,check_out').eq('date', today);
+  const ci = (todayRecs || []).filter(a => !a.check_out).length;
+  if (document.getElementById('stat-total'))    document.getElementById('stat-total').textContent = total || 0;
+  if (document.getElementById('stat-checkedin')) document.getElementById('stat-checkedin').textContent = ci;
+}
+
+// ════════════════════════════════════════
+//  STUDENT DASHBOARD
+// ════════════════════════════════════════
+async function renderStudentDashboard(p) {
+  document.getElementById('stu-avatar').textContent  = p.name[0].toUpperCase();
+  document.getElementById('stu-name').textContent    = p.name;
+  document.getElementById('stu-details').textContent = [p.roll_no, p.department, p.event_team].filter(Boolean).join(' · ');
+  document.getElementById('stu-id').textContent      = 'ID: ' + p.id;
+  const { data: records } = await supabase.from('attendance').select('*').eq('participant_id', p.id).order('day', { ascending: true });
+  const recs = records || [];
+  const daysAttended = new Set(recs.map(r => r.day)).size;
+  let totalMinutes = 0;
+  recs.forEach(r => {
+    if (r.check_in && r.check_out) {
+      const [h1,m1] = r.check_in.split(':').map(Number);
+      const [h2,m2] = r.check_out.split(':').map(Number);
+      totalMinutes += (h2*60+m2) - (h1*60+m1);
+    }
+  });
+  const totalHrs = Math.floor(totalMinutes / 60);
+  const totalMins = totalMinutes % 60;
+  document.getElementById('stu-total-days').innerHTML = daysAttended + '<span style="font-size:1rem">/3</span>';
+  document.getElementById('stu-checkins').textContent = recs.length;
+  document.getElementById('stu-total-time').textContent = totalHrs + 'h ' + totalMins + 'm';
+  const container = document.getElementById('stu-attendance-days');
+  container.innerHTML = '';
+  for (let d = 1; d <= 3; d++) {
+    const dayRec  = recs.find(r => r.day === d);
+    const present = !!dayRec;
+    const duration = (dayRec && dayRec.check_in && dayRec.check_out) ? calcDuration(dayRec.check_in, dayRec.check_out) : null;
+    const card = document.createElement('div');
+    card.className = 'att-day-card';
+    card.innerHTML = `
+      <div class="att-day-header">
+        <div class="att-day-label">Day ${d}</div>
+        ${present ? '<span class="badge badge-present">✓ Present</span>' : '<span class="badge badge-absent">✗ Absent</span>'}
+      </div>
+      ${present ? `
+        <div class="att-times">
+          <div class="time-block"><div class="time-val" style="color:var(--green)">${dayRec.check_in || '—'}</div><div class="time-lbl">Check In</div></div>
+          <div class="time-block"><div class="time-val" style="color:var(--red)">${dayRec.check_out || 'Active'}</div><div class="time-lbl">Check Out</div></div>
+          <div class="time-block"><div class="time-val" style="color:var(--amber)">${duration || '—'}</div><div class="time-lbl">Duration</div></div>
+        </div>
+        ${dayRec.date ? `<div style="font-size:0.72rem;color:var(--muted);margin-top:0.75rem">📅 ${dayRec.date}</div>` : ''}
+      ` : `<p style="font-size:0.82rem;color:var(--muted)">No attendance recorded for Day ${d}.</p>`}`;
+    container.appendChild(card);
+  }
+}
+
+// ════════════════════════════════════════
+//  UTILS
+// ════════════════════════════════════════
+function calcDuration(cin, cout) {
+  try {
+    const [h1,m1] = cin.split(':').map(Number);
+    const [h2,m2] = cout.split(':').map(Number);
+    const mins = (h2*60+m2) - (h1*60+m1);
+    if (mins < 0) return '—';
+    return `${Math.floor(mins/60)}h ${mins%60}m`;
+  } catch { return '—'; }
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function setLoading(btn, state) {
+  btn.classList.toggle('loading', state);
+  btn.disabled = state;
+}
+
+// ════════════════════════════════════════
+//  TOAST
+// ════════════════════════════════════════
+let toastTimer = null;
+function toast(msg, type = 'success') {
+  const el = document.getElementById('toast');
+  document.getElementById('toast-icon').textContent = type === 'success' ? '✅' : '❌';
+  document.getElementById('toast-msg').textContent  = msg;
+  el.className = 'show ' + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = type; }, 3200);
+}
+
+// ════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  setLoginRole('admin');
+});
+</script>
+</body>
+</html>
